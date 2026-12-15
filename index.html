@@ -56,7 +56,7 @@
       padding: 9px 14px; font-weight: 600;
     }
     .tombol.utama { background: var(--aksen); color: var(--aksen-teks); border-color: var(--aksen); }
-    .tombol:focus-visible, .tab button:focus-visible, .hapus:focus-visible {
+    .tombol:focus-visible, .tab button:focus-visible, .hapus:focus-visible, .edit:focus-visible {
       outline: 2px solid var(--aksen); outline-offset: 2px;
     }
     [hidden] { display: none !important; }
@@ -105,11 +105,18 @@
     .rincian dt { color: var(--teks-redup); }
     .rincian dd { margin: 0; font-weight: 600; text-align: right; }
 
+    /* Tombol aksi (Edit & Hapus) */
+    .aksi-kartu { display: flex; gap: 8px; margin-top: 12px; }
+    .edit, .hapus {
+      flex: 1; background: none; border-radius: 10px; padding: 7px; font-weight: 600;
+    }
+    .edit {
+      color: var(--aksen);
+      border: 1px solid var(--aksen);
+    }
     .hapus {
-      margin-top: 12px; width: 100%;
-      background: none; color: var(--bahaya);
-      border: 1px solid var(--bahaya); border-radius: 10px; padding: 7px;
-      font-weight: 600;
+      color: var(--bahaya);
+      border: 1px solid var(--bahaya);
     }
 
     .pesan { grid-column: 1 / -1; text-align: center; padding: 40px 16px; color: var(--teks-redup); }
@@ -157,7 +164,7 @@
     <main id="daftar" class="daftar"></main>
   </div>
 
-  <!-- Jendela: tambah data -->
+  <!-- Jendela: tambah / edit data -->
   <dialog id="dlgTambah">
     <form id="formTambah">
       <h2 id="judulTambah"></h2>
@@ -203,17 +210,17 @@
       },
       guru: {
         judul: "guru", kunci: "nip", labelKunci: "NIP",
-        filter: "mata_pelajaran", semua: "Semua mata_pelajaran",
+        filter: "mata_pelajaran", semua: "Semua mata pelajaran",
         baris: [
           ["Mata pelajaran", "mata_pelajaran"],
           ["Jenis kelamin", "jenis_kelamin", "jenisKelamin"]
         ],
-        // URL foto dihapus dari form guru
         form: [
           ["nip", "NIP", true], 
           ["nama", "Nama lengkap", true], 
           ["mata_pelajaran", "Mata pelajaran", true],
-          ["jenis_kelamin", "Jenis kelamin", false, "jk"]
+          ["jenis_kelamin", "Jenis kelamin", false, "jk"],
+          ["foto_url", "URL foto", false, "url"]
         ]
       }
     };
@@ -225,6 +232,8 @@
     const elDaftar = $("daftar"), elJumlah = $("jumlah"), elCari = $("cari"), elFilter = $("filter");
 
     let tabAktif = "siswa";
+    let modeEdit = false;
+    let kunciEdit = null;
     const cache = { siswa: null, guru: null };
     const admin = true;
 
@@ -309,10 +318,19 @@
       isi.appendChild(dl);
 
       if (admin) {
-        const h = el("button", "hapus", "Hapus");
-        h.type = "button";
-        h.onclick = () => hapus(r);
-        isi.appendChild(h);
+        const wadahAksi = el("div", "aksi-kartu");
+        
+        const btnEdit = el("button", "edit", "Edit");
+        btnEdit.type = "button";
+        btnEdit.onclick = () => bukaEdit(r);
+        
+        const btnHapus = el("button", "hapus", "Hapus");
+        btnHapus.type = "button";
+        btnHapus.onclick = () => hapus(r);
+
+        wadahAksi.appendChild(btnEdit);
+        wadahAksi.appendChild(btnHapus);
+        isi.appendChild(wadahAksi);
       }
       kartu.appendChild(isi);
       return kartu;
@@ -333,11 +351,14 @@
       tampilkan();
     }
 
-    // ---------- TAMBAH DATA ----------
+    // ---------- TAMBAH & EDIT DATA ----------
     function bukaTambah() {
+      modeEdit = false;
+      kunciEdit = null;
       const cfg = TABEL[tabAktif];
       $("judulTambah").textContent = "Tambah " + cfg.judul;
       $("galatTambah").textContent = "";
+      
       const area = $("isiForm");
       area.replaceChildren();
 
@@ -360,16 +381,63 @@
       $("dlgTambah").showModal();
     }
 
+    function bukaEdit(r) {
+      modeEdit = true;
+      const cfg = TABEL[tabAktif];
+      kunciEdit = r[cfg.kunci];
+      
+      $("judulTambah").textContent = "Edit " + cfg.judul;
+      $("galatTambah").textContent = "";
+      
+      const area = $("isiForm");
+      area.replaceChildren();
+
+      cfg.form.forEach(([kolom, label, wajib, jenis]) => {
+        const lb = el("label", "", label + (wajib ? " *" : ""));
+        let input;
+        if (jenis === "jk") {
+          input = el("select");
+          input.appendChild(new Option("Pilih...", ""));
+          JK.forEach((j) => input.appendChild(new Option(j, j)));
+          input.value = r[kolom] || "";
+        } else {
+          input = el("input");
+          input.type = jenis || "text";
+          input.value = r[kolom] || "";
+        }
+        input.name = kolom;
+        input.required = !!wajib;
+        // Kunci primer (NIS/NIP) dikunci saat edit agar tidak merusak relasi data
+        if (kolom === cfg.kunci) {
+          input.readOnly = true;
+          input.style.opacity = "0.7";
+        }
+        lb.appendChild(input);
+        area.appendChild(lb);
+      });
+      $("dlgTambah").showModal();
+    }
+
     $("formTambah").addEventListener("submit", async (e) => {
       e.preventDefault();
       const cfg = TABEL[tabAktif];
-      const baru = {};
+      const dataForm = {};
       cfg.form.forEach(([kolom]) => {
         const v = e.target.elements[kolom].value.trim();
-        baru[kolom] = v || null;
+        dataForm[kolom] = v || null;
       });
 
-      const { error } = await db.from(tabAktif).insert(baru);
+      let error;
+      if (modeEdit) {
+        // Proses UPDATE
+        const resp = await db.from(tabAktif).update(dataForm).eq(cfg.kunci, kunciEdit);
+        error = resp.error;
+      } else {
+        // Proses INSERT
+        const resp = await db.from(tabAktif).insert(dataForm);
+        error = resp.error;
+      }
+
       if (error) {
         $("galatTambah").textContent = error.code === "23505"
           ? cfg.labelKunci + " sudah terdaftar."
