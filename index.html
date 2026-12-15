@@ -177,17 +177,10 @@
     const SUPABASE_URL = "https://jcgjfsvggogookzixizk.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_yw3wqE1uKd7qGSAuBXRkxQ_3EAdmzaT";
 
-    // Data pribadi mana yang tampil di website publik
     const TAMPILKAN = { jenisKelamin: true, tanggalLahir: false, alamat: false };
-
-    // Pilihan jenis kelamin di formulir (sesuaikan dengan isi tabelmu)
     const JK = ["Laki-laki", "Perempuan"];
 
     // Pengaturan tiap tabel
-    //  kunci  : kolom unik (dipakai untuk menghapus)
-    //  filter : kolom untuk menu filter
-    //  baris  : [label, kolom, izin tampil (opsional), format (opsional)]
-    //  form   : [kolom, label, wajib?, jenis input]
     const TABEL = {
       siswa: {
         judul: "siswa", kunci: "nis", labelKunci: "NIS",
@@ -199,10 +192,13 @@
           ["Alamat", "alamat", "alamat"]
         ],
         form: [
-          ["nis", "NIS", true], ["nama", "Nama lengkap", true], ["kelas", "Kelas", true],
+          ["nis", "NIS", true], 
+          ["nama", "Nama lengkap", true], 
+          ["kelas", "Kelas", true],
           ["jenis_kelamin", "Jenis kelamin", false, "jk"],
           ["tanggal_lahir", "Tanggal lahir", false, "date"],
-          ["alamat", "Alamat"], ["foto_url", "URL foto", false, "url"]
+          ["alamat", "Alamat"], 
+          ["foto_url", "URL foto", false, "url"]
         ]
       },
       guru: {
@@ -212,10 +208,12 @@
           ["Mata pelajaran", "mapel"],
           ["Jenis kelamin", "jenis_kelamin", "jenisKelamin"]
         ],
+        // URL foto dihapus dari form guru
         form: [
-          ["nip", "NIP", true], ["nama", "Nama lengkap", true], ["mapel", "Mata pelajaran", true],
-          ["jenis_kelamin", "Jenis kelamin", false, "jk"],
-          ["foto_url", "URL foto", false, "url"]
+          ["nip", "NIP", true], 
+          ["nama", "Nama lengkap", true], 
+          ["mapel", "Mata pelajaran", true],
+          ["jenis_kelamin", "Jenis kelamin", false, "jk"]
         ]
       }
     };
@@ -228,7 +226,7 @@
 
     let tabAktif = "siswa";
     const cache = { siswa: null, guru: null };
-    const admin = true; // tanpa login: semua pengunjung bisa tambah/hapus
+    const admin = true;
 
     // ---------- AMBIL DATA ----------
     async function muat(tabel) {
@@ -278,7 +276,6 @@
       hasil.forEach((r) => elDaftar.appendChild(buatKartu(r)));
     }
 
-    // textContent (bukan innerHTML) supaya teks dari database tidak bisa menyisipkan kode berbahaya (XSS)
     function buatKartu(r) {
       const cfg = TABEL[tabAktif];
       const kartu = el("article", "kartu");
@@ -326,7 +323,6 @@
       const cfg = TABEL[tabAktif];
       if (!confirm("Hapus " + r.nama + " (" + cfg.labelKunci + " " + r[cfg.kunci] + ")? Data yang dihapus tidak bisa dikembalikan.")) return;
 
-      // .select() mengembalikan baris yang terhapus, jadi kita tahu penghapusan benar-benar terjadi
       const { data, error } = await db.from(tabAktif).delete().eq(cfg.kunci, r[cfg.kunci]).select();
       if (error || !data || data.length === 0) {
         alert("Data tidak terhapus. Pastikan policy delete untuk anon sudah dibuat di Supabase.");
@@ -370,7 +366,7 @@
       const baru = {};
       cfg.form.forEach(([kolom]) => {
         const v = e.target.elements[kolom].value.trim();
-        baru[kolom] = v || null; // kolom kosong disimpan sebagai NULL
+        baru[kolom] = v || null;
       });
 
       const { error } = await db.from(tabAktif).insert(baru);
